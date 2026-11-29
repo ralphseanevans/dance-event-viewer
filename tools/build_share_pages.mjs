@@ -39,15 +39,24 @@ const data = JSON.parse(readFileSync(join(root, 'dance_events.json'), 'utf8'));
 const lm = JSON.parse(readFileSync(join(root, 'dance-event-viewer', 'logo-map.json'), 'utf8'));
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const DAYS_FMT = { weekday:'short', month:'short', day:'numeric', year:'numeric' };
+const ENDED_FMT = { month:'short', day:'numeric', year:'numeric' };
 // SHARE_PAGES_TODAY=YYYY-MM-DD pins "today" (used by the tests).
 const today = process.env.SHARE_PAGES_TODAY ? new Date(process.env.SHARE_PAGES_TODAY + 'T12:00:00') : new Date();
 today.setHours(12, 0, 0, 0);
+const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
 function fmtTime(x){ const [h,m] = x.split(':'); const H = +h; return `${((H+11)%12)+1}:${m} ${H<12?'AM':'PM'}`; }
+// Same build date as "This event has passed": an end_date before today means the series is over.
+function endedSeriesNote(ev){
+  if (!/recurring$/.test(ev.type || '') || !ev.end_date || ev.end_date >= todayIso) return '';
+  return ` (ended ${new Date(ev.end_date + 'T12:00:00').toLocaleDateString('en-US', ENDED_FMT)})`;
+}
 function sched(ev){
   const t = ev.start_time ? ' · ' + [ev.start_time, ev.end_time].filter(Boolean).map(fmtTime).join('–') : '';
-  if (ev.type === 'weekly_recurring' && ev.day_of_week) return `Every ${ev.day_of_week}${t}`;
-  if (ev.type === 'monthly_recurring' && ev.monthly_rule) return `${ev.monthly_rule}${t}`;
+  const ended = endedSeriesNote(ev);
+  // "Every Thursday" reads as ongoing. A finished series is "Thursdays (ended Oct 29, 2026)".
+  if (ev.type === 'weekly_recurring' && ev.day_of_week) return (ended ? `${ev.day_of_week}s${ended}` : `Every ${ev.day_of_week}`) + t;
+  if (ev.type === 'monthly_recurring' && ev.monthly_rule) return `${ev.monthly_rule}${ended}${t}`;
   if (ev.start_date) { const d = new Date(ev.start_date + 'T12:00:00'); return d.toLocaleDateString('en-US', DAYS_FMT) + t; }
   return t.slice(3);
 }
