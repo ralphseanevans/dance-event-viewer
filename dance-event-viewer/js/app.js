@@ -613,12 +613,28 @@ function logoFor(key) {
   const list = logoListFor(key);
   return list.length ? list[0] : null;
 }
+/* Same file even when one copy is the absolute Supabase URL and the other is a
+   logo-map path, and when only one of them carries the ?v= cache-bust. Logo-map
+   paths are relative to this page (dance-event-viewer/index.html). Mirrors
+   flyerFileKey() in gulfcoast/simple-core.mjs. */
+function flyerFileKey(src) {
+  try {
+    const u = new URL(src, "https://danceeventviewer.net/dance-event-viewer/");
+    u.searchParams.delete("v");
+    u.hash = "";
+    return u.origin + u.pathname + u.search;
+  } catch (err) { return src; }
+}
 /* Every flyer/poster image to show for an event, deduped, in display order: the
    Supabase `flyer_url` (if present) first, then any logo-map image(s). Lets one
-   event carry multiple pages while single-image events return exactly one entry. */
+   event carry multiple pages while single-image events return exactly one entry.
+   The first spelling is kept, so a versioned flyer_url wins over the logo-map path. */
 function flyersFor(ev) {
   const out = [];
-  const push = (s) => { if (typeof s === "string" && s && !out.includes(s)) out.push(s); };
+  const push = (s) => {
+    if (typeof s !== "string" || !s || out.some(x => flyerFileKey(x) === flyerFileKey(s))) return;
+    out.push(s);
+  };
   if (ev && typeof ev.flyer_url === "string" && ev.flyer_url) push(ev.flyer_url);
   for (const s of logoListFor(ev && ev.key)) push(s);
   return out;

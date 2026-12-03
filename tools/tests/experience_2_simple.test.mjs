@@ -47,6 +47,13 @@ test('flyers: flyer_url first, then logo-map pages, deduped', () => {
   const map = { logos: { k: ['a.png', 'b.png'] }, patterns: [{ contains: 'x', logo: 'p.png' }] };
   assert.deepEqual(core.flyersFor({ key: 'k', flyer_url: 'a.png' }, map), ['a.png', 'b.png']);
   assert.deepEqual(core.flyersFor({ key: 'zxz' }, map), ['p.png']);
+  const dec = 'https://danceeventviewer.net/graphics/logos/twym-wcs-wednesdays-december-2026.jpg?v=ab18a77e';
+  const stamped = { logos: { k: '../graphics/logos/twym-wcs-wednesdays-december-2026.jpg?v=ab18a77e' }, patterns: [] };
+  const bare = { logos: { k: '../graphics/logos/twym-wcs-wednesdays-december-2026.jpg' }, patterns: [] };
+  assert.deepEqual(core.flyersFor({ key: 'k', flyer_url: dec }, stamped), [dec], 'absolute ?v= and relative ?v= are one page');
+  assert.deepEqual(core.flyersFor({ key: 'k', flyer_url: dec }, bare), [dec], 'absolute ?v= and relative without ?v= are one page');
+  assert.deepEqual(core.flyersFor({ key: 'k', flyer_url: 'a.png' }, { logos: { k: 'a.png?v=abc' }, patterns: [] }), ['a.png']);
+  assert.deepEqual(core.flyersFor({ key: 'k', flyer_url: 'https://example.test/other.jpg?v=1' }, { logos: { k: ['../graphics/logos/other.jpg', 'b.png'] }, patterns: [] }), ['https://example.test/other.jpg?v=1', '../graphics/logos/other.jpg', 'b.png']);
 });
 test('page: Simple is the initial mode and is not persisted', () => {
   const html = readFileSync(new URL('../../gulfcoast/index.html', import.meta.url), 'utf8');

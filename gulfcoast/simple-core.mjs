@@ -152,9 +152,23 @@ export function groupByDate(items, styles) {
   return groups;
 }
 
+// Same file even when one copy is an absolute URL and the other is a logo-map path,
+// and when only one carries ?v=. Logo-map paths are relative to dance-event-viewer/index.html.
+// Mirrors flyerFileKey() in dance-event-viewer/js/app.js.
+const FLYER_PAGE = 'https://danceeventviewer.net/dance-event-viewer/';
+function flyerFileKey(src) {
+  try {
+    const u = new URL(src, FLYER_PAGE);
+    u.searchParams.delete('v');
+    u.hash = '';
+    return u.origin + u.pathname + u.search;
+  } catch { return src; }
+}
 // Flyers: Supabase flyer_url first, then logo-map image(s), deduped (mirrors flyersFor()).
+// The first spelling is kept, so a versioned flyer_url wins over the logo-map path.
 export function flyersFor(ev, logoMap) {
-  const out = []; const push = s => { if (typeof s === 'string' && s && !out.includes(s)) out.push(s); };
+  const out = [];
+  const push = s => { if (typeof s !== 'string' || !s || out.some(x => flyerFileKey(x) === flyerFileKey(s))) return; out.push(s); };
   const norm = v => (Array.isArray(v) ? v : [v]).filter(s => typeof s === 'string' && s);
   push(ev.flyer_url);
   const exact = norm(logoMap?.logos?.[ev.key]);
